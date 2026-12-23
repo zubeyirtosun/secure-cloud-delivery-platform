@@ -121,6 +121,11 @@ Prometheus prometheus http://prometheus.monitoring.svc.cluster.local:9090
 7. Request rate by path.
 8. Container restarts by pod.
 
+## Drills (recorded 2026-12-23)
+
+- **Pod restart (PM-001):** two `kill 1` calls on one pod container; `AppPodRestarting` fired (value 2.03) with the runbook link. Details: `docs/postmortems/2026-12-23-pod-restart-drill.md`.
+- **Failed deploy and rollback (PM-002):** image set to `secure-cloud-delivery-platform:9.9.9-broken`; new pod `ImagePullBackOff`, old pods stayed `1/1 Running`, Deployment `2/2` available, 5/5 requests to `/ready` returned `200`; `kubectl rollout undo` restored `0.2.0` and rollout succeeded. `AppDeploymentUnavailable` stayed inactive because available replicas never dropped. Details: `docs/postmortems/2026-12-23-failed-deploy-rollback-drill.md`.
+
 ## Notes
 
 - Prometheus stores data in an emptyDir with 6 h retention; this is a lab setup, not production storage.

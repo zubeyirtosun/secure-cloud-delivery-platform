@@ -43,3 +43,4 @@ histogram_quantile(0.95, sum by (le, path) (rate(http_request_duration_seconds_b
 
 - The app has no route that returns 5xx except `/ready` during startup (503 before the lifespan finishes). A sustained 5xx ratio points to a deploy, probe or infrastructure problem first.
 - Latency is measured by the `http_request_duration_seconds` histogram in the app middleware.
+- Write a short postmortem if the alert lasted more than 30 minutes (policy in `docs/slo.md`). No real high-5xx or high-latency incident has occurred in the lab yet.

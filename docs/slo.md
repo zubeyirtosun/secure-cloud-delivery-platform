@@ -44,3 +44,4 @@ Every rule has a `runbook_url` annotation that points to its file in this reposi
 - If the 30-day availability budget is exhausted: freeze non-urgent changes, prioritise reliability fixes, and review the incidents that consumed the budget.
 - A firing alert needs a postmortem when it lasted more than 30 minutes or affected real users.
 - The thresholds are starting values for the lab. Revisit them after a week of data.
+- Postmortems are in `docs/postmortems/`; architecture decisions are in `docs/adr/`.

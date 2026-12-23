@@ -38,4 +38,5 @@ kubectl describe node flagship-control-plane | grep -A5 Conditions
 
 - `maxUnavailable: 0` keeps the second replica serving if one pod crashes.
 - If both replicas fail, restore the last known good image with `kubectl rollout undo`.
-- Write a short postmortem if the alert lasted more than 30 minutes.
+- Write a short postmortem if the alert lasted more than 30 minutes (policy in `docs/slo.md`).
+- Drill record: `docs/postmortems/2026-12-23-pod-restart-drill.md` (two injected restarts, `AppPodRestarting` firing at about 2.03).

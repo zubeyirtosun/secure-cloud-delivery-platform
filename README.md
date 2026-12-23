@@ -12,6 +12,8 @@ Week 9: Kubernetes manifests on `kind` (`k8s/`): Deployment with 2 replicas, `Ro
 
 Week 10: monitoring on `kind` (`monitoring/`): Prometheus (scrapes the app `/metrics`), Grafana (provisioned `scdp-overview` dashboard) and kube-state-metrics (least privilege: pods and deployments only). The app now exposes `http_request_duration_seconds`; five alert rules cover error ratio, p95 latency, container restarts, scrape target down and unavailable replicas, each linked to a runbook. SLIs/SLOs are in `docs/slo.md`; setup and recorded checks are in `docs/monitoring.md`.
 
+Week 11: incident documents: three runbooks (reviewed; pod restart and failed deploy link to their drills), three postmortems in `docs/postmortems/` (pod restart drill, failed deploy/rollback drill, first CI run failure) and two ADRs in `docs/adr/` (Terraform VPC/IAM baseline, CI/CD and deploy flow). The rollback drill changed the image to a missing tag, kept 2/2 old pods serving (5/5 requests 200) and rolled back to `0.2.0`.
+
 > Work in progress. This repository is private until Week 12.
 
 ## Endpoints
@@ -119,6 +121,16 @@ The `k8s/` folder holds the Namespace, ConfigMap, Deployment, Service, NetworkPo
 
 SLIs, SLOs and the error budget policy are in `docs/slo.md`. Setup and recorded checks (targets, rules, firing-alert test, Grafana API) are in `docs/monitoring.md`.
 
+## Incident documents
+
+| Postmortem | Topic | Related runbook |
+| :--- | :--- | :--- |
+| `docs/postmortems/2026-12-23-pod-restart-drill.md` | Two injected container restarts; `AppPodRestarting` fired at about 2.03 | `docs/runbooks/pod-crash-loop.md` |
+| `docs/postmortems/2026-12-23-failed-deploy-rollback-drill.md` | Broken image tag; old pods stayed available; rollback to `0.2.0` | `docs/runbooks/failed-deploy-rollback.md` |
+| `docs/postmortems/2026-12-23-ci-run-1-failures.md` | First CI run red: pytest import path and Semgrep report permission | CI workflow |
+
+ADRs: `docs/adr/0001-terraform-vpc-iam-baseline.md` and `docs/adr/0002-ci-cd-and-deploy-flow.md`.
+
 ## Project layout
 
 - `k8s/`: Kubernetes manifests (Namespace, ConfigMap, Secret example, Deployment, Service, NetworkPolicies).
@@ -127,6 +139,8 @@ SLIs, SLOs and the error budget policy are in `docs/slo.md`. Setup and recorded 
 - `docs/slo.md`: SLIs, SLOs, alert-to-runbook mapping and error budget policy.
 - `docs/monitoring.md`: monitoring stack setup and recorded checks.
 - `docs/runbooks/`: runbooks for pod crash loops, high 5xx/latency and failed deploys.
+- `docs/postmortems/`: three short postmortems (drills and a real CI failure).
+- `docs/adr/`: architecture decision records (Terraform baseline; CI/CD and deploy flow).
 - `app/main.py`: FastAPI app, security headers, request metrics middleware (counter and duration histogram) and the endpoints.
 - `tests/test_main.py`: pytest tests for the endpoints and headers.
 - `requirements.txt`: runtime packages. `requirements-dev.txt`: test packages.
@@ -142,4 +156,4 @@ Everything runs locally (Python and Docker) and on GitHub-hosted runners. There 
 
 ## Next steps
 
-- Week 11: incident management (postmortems, ADRs, runbook drills).
+- Week 12: architecture diagram, demo/screenshots, README polish, make the repository public, update CV, GitHub profile and LinkedIn.
