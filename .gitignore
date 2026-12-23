@@ -5,6 +5,11 @@ __pycache__/
 venv/
 .pytest_cache/
 
+# Local scan reports and logs
+reports/
+zap.yaml
+uvicorn.log
+
 # Environment and local files
 .env
 .env.*

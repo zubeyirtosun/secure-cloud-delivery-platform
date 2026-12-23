@@ -1,10 +1,12 @@
 # secure-cloud-delivery-platform
 
-A small Python service used as the flagship project for a secure delivery pipeline. It starts with a FastAPI app, tests and a non-root container image. Later weeks add CI security checks, Kubernetes manifests and monitoring.
+[![CI](https://github.com/zubeyirtosun/secure-cloud-delivery-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/zubeyirtosun/secure-cloud-delivery-platform/actions/workflows/ci.yml)
+
+A small Python service used as the flagship project for a secure delivery pipeline. It starts with a FastAPI app, tests, a non-root container image and a CI pipeline with security checks. Later weeks add Kubernetes manifests and monitoring.
 
 ## Status
 
-Week 6: small FastAPI service with `/health`, `/ready` and `/metrics`, pytest tests and a multi-stage, non-root Dockerfile.
+Week 7: CI pipeline with pytest, Gitleaks (secret scan), Semgrep (SAST), Trivy (dependencies, Dockerfile and image) and OWASP ZAP baseline (DAST).
 
 > Work in progress. This repository is private until Week 12.
 
@@ -12,9 +14,12 @@ Week 6: small FastAPI service with `/health`, `/ready` and `/metrics`, pytest te
 
 | Path | Purpose | Response |
 | :--- | :--- | :--- |
+| `/` | Service info | `200 {"service": "secure-cloud-delivery-platform", "docs": "/docs"}` |
 | `/health` | Liveness: the process is running | `200 {"status": "ok"}` |
 | `/ready` | Readiness: the app finished startup and can serve traffic | `200 {"status": "ready"}` or `503 {"status": "not ready"}` |
 | `/metrics` | Prometheus metrics in text format (includes `http_requests_total`) | `200` text/plain |
+
+Every response also sends `X-Content-Type-Options: nosniff`, `Cross-Origin-Resource-Policy: same-origin` and `Cache-Control: no-store`.
 
 ## Run locally
 
@@ -44,19 +49,52 @@ docker run --rm -p 8000:8000 secure-cloud-delivery-platform:0.1.0
 
 The image uses two stages (dependencies are built in a builder stage) and runs as the non-root user `app`.
 
+## CI and security checks
+
+Every push to `main` and every pull request runs `.github/workflows/ci.yml`:
+
+| Job | Tool | What it checks | Fails when |
+| :--- | :--- | :--- | :--- |
+| Unit tests | pytest | endpoints and security headers | a test fails |
+| Secret scan | Gitleaks | full git history for committed secrets | a secret is found |
+| SAST | Semgrep (`p/python`, `p/secrets`) | insecure code patterns and hardcoded secrets | any finding |
+| Vulnerability scan | Trivy | Python dependencies, Dockerfile misconfiguration and the container image | HIGH or CRITICAL finding with a fix available |
+| DAST | OWASP ZAP baseline | the running app: headers and common web weaknesses | a ZAP FAIL rule alerts |
+
+Reports (JSON, SARIF, HTML) are uploaded as workflow artifacts. Third-party actions are pinned to a commit SHA and scanner images to a fixed version. `permissions` is limited to `contents: read`. The ZAP rule policy is in `.github/zap-rules.tsv`; findings and fixes are recorded in `docs/security-findings.md`.
+
+### Run the checks locally
+
+```bash
+# Secret scan
+docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git --redact --verbose /repo
+
+# SAST
+docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.190.0-nonroot \
+  semgrep scan --config p/python --config p/secrets --error --metrics=off .
+
+# Image scan
+docker build -t secure-cloud-delivery-platform:ci .
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.70.0 \
+  image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed \
+  --exit-code 1 secure-cloud-delivery-platform:ci
+```
+
 ## Project layout
 
-- `app/main.py`: FastAPI app, request counter middleware and the three endpoints.
-- `tests/test_main.py`: pytest tests for the endpoints.
+- `app/main.py`: FastAPI app, security headers, request counter middleware and the endpoints.
+- `tests/test_main.py`: pytest tests for the endpoints and headers.
 - `requirements.txt`: runtime packages. `requirements-dev.txt`: test packages.
 - `Dockerfile`: multi-stage image, non-root user.
+- `.github/workflows/ci.yml`: CI pipeline (tests and security checks). `.github/zap-rules.tsv`: ZAP rule policy.
+- `docs/security-findings.md`: security findings, fixes and the seeded-secret check.
 - `.dockerignore` / `.gitignore`: files kept out of the image and out of git.
 
 ## Cost
 
-Everything runs locally (Python and Docker). There are no cloud resources and no cost.
+Everything runs locally (Python and Docker) and on GitHub-hosted runners. There are no cloud resources and no cost.
 
 ## Next steps
 
-- Week 7: CI pipeline with tests and security checks (Semgrep, Trivy, Gitleaks, OWASP ZAP).
+- Week 8: CVE triage report and update of the existing Jenkins vulnerability scanner project.
 - Week 9: Kubernetes manifests on `kind`.

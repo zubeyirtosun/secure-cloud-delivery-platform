@@ -1,0 +1,6 @@
+# ZAP baseline rule policy: <plugin id> <action> <description>
+# Fail the pipeline if one of the security headers we set regresses.
+10021	FAIL	X-Content-Type-Options header missing
+90004	FAIL	Cross-Origin-Resource-Policy header missing or invalid
+# The API sends Cache-Control: no-store on purpose (health and metrics must not be cached).
+10049	IGNORE	Non-Storable Content

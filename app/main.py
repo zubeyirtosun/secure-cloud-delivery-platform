@@ -9,6 +9,12 @@ REQUEST_COUNT = Counter(
     ["method", "path", "status"],
 )
 
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Cache-Control": "no-store",
+}
+
 state = {"ready": False}
 
 
@@ -27,12 +33,25 @@ app = FastAPI(
 
 
 @app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    return response
+
+
+@app.middleware("http")
 async def count_requests(request: Request, call_next):
     response = await call_next(request)
     route = request.scope.get("route")
     path = route.path if route is not None else "unmatched"
     REQUEST_COUNT.labels(request.method, path, str(response.status_code)).inc()
     return response
+
+
+@app.get("/")
+def root() -> dict[str, str]:
+    return {"service": "secure-cloud-delivery-platform", "docs": "/docs"}
 
 
 @app.get("/health")
