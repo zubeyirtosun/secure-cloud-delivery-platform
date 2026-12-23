@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/zubeyirtosun/secure-cloud-delivery-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/zubeyirtosun/secure-cloud-delivery-platform/actions/workflows/ci.yml)
 
-A small Python service used as the flagship project for a secure delivery pipeline. It starts with a FastAPI app, tests, a non-root container image and a CI pipeline with security checks. Week 9 adds Kubernetes manifests on `kind`; Week 10 adds Prometheus, Grafana and alert rules.
+A small, production-style delivery example: a FastAPI service with a five-gate GitHub Actions security pipeline, a non-root container image, Kubernetes manifests on `kind` (probes, limits, NetworkPolicies, rolling updates), Prometheus/Grafana monitoring with SLI/SLO alert rules, and operational documents (runbooks, postmortems, ADRs).
 
 ## Status
 
@@ -14,7 +14,21 @@ Week 10: monitoring on `kind` (`monitoring/`): Prometheus (scrapes the app `/met
 
 Week 11: incident documents: three runbooks (reviewed; pod restart and failed deploy link to their drills), three postmortems in `docs/postmortems/` (pod restart drill, failed deploy/rollback drill, first CI run failure) and two ADRs in `docs/adr/` (Terraform VPC/IAM baseline, CI/CD and deploy flow). The rollback drill changed the image to a missing tag, kept 2/2 old pods serving (5/5 requests 200) and rolled back to `0.2.0`.
 
-> Work in progress. This repository is private until Week 12.
+Week 12: architecture diagram (`docs/architecture.md`), demo screenshots (`docs/screenshots/`), README quick start and cost/cleanup sections, public release.
+
+> Public repository. No real secrets are committed: the `app-secret` and `grafana-admin` Secrets are created in the cluster with `kubectl` and stay out of git.
+
+## Demo
+
+Grafana `scdp-overview` dashboard on the `kind` cluster with recorded traffic (availability, 5xx ratio, restarts, scrape target, request rate by status and path, p95 latency):
+
+![Grafana dashboard](docs/screenshots/grafana-dashboard.png)
+
+FastAPI Swagger UI served by the app pod (through `kubectl port-forward`):
+
+![Swagger UI](docs/screenshots/app-docs.png)
+
+Architecture and data flow (Mermaid): [`docs/architecture.md`](docs/architecture.md).
 
 ## Endpoints
 
@@ -135,6 +149,8 @@ ADRs: `docs/adr/0001-terraform-vpc-iam-baseline.md` and `docs/adr/0002-ci-cd-and
 
 - `k8s/`: Kubernetes manifests (Namespace, ConfigMap, Secret example, Deployment, Service, NetworkPolicies).
 - `monitoring/`: Prometheus, Grafana and kube-state-metrics manifests, provisioning, alert rules and dashboard JSON (kustomize).
+- `docs/architecture.md`: architecture diagram (Mermaid), components and failure/safety paths.
+- `docs/screenshots/`: Grafana dashboard and Swagger UI screenshots.
 - `docs/kubernetes.md`: kind setup and recorded kubectl evidence.
 - `docs/slo.md`: SLIs, SLOs, alert-to-runbook mapping and error budget policy.
 - `docs/monitoring.md`: monitoring stack setup and recorded checks.
@@ -150,10 +166,31 @@ ADRs: `docs/adr/0001-terraform-vpc-iam-baseline.md` and `docs/adr/0002-ci-cd-and
 - `docs/cve-triage.md` / `docs/remediation-tracker.csv`: CVE triage report and remediation tracking.
 - `.dockerignore` / `.gitignore`: files kept out of the image and out of git.
 
-## Cost
+## Verification summary
 
-Everything runs locally (Python and Docker) and on GitHub-hosted runners. There are no cloud resources and no cost.
+| Check | Result |
+| :--- | :--- |
+| Unit tests | 6 passed (pytest, in Docker) |
+| CI pipeline | 5/5 jobs green; seeded-secret pull request made Gitleaks and Trivy secret scan fail as expected |
+| Containers | Non-root `app` user, `whoami` -> `app`; Trivy image: 214 findings, 0 fixable; 53 unfixed HIGH tracked as accepted risk |
+| ZAP baseline | 0 FAIL, 0 WARN, 67 PASS after adding security headers |
+| Kubernetes | 2/2 pods, uid 999, NetworkPolicy allowed 200 / denied timeout, rolling restart 80/80 requests 200 |
+| Alert rules | 5 rules valid (`promtool`), targets up, `AppPodRestarting` fired on 2 injected restarts |
+| Rollback drill | Broken image tag left old pods serving (5/5 requests 200); rollback restored `0.2.0` |
+
+## Cost and cleanup
+
+Everything runs locally (Python, Docker and `kind`) and on GitHub-hosted runners. There are no cloud resources and no cost.
+
+To remove the local lab cluster and images:
+
+```bash
+kind delete cluster --name flagship
+docker rmi secure-cloud-delivery-platform:0.2.0 secure-cloud-delivery-platform:ci
+```
+
+The AWS side of the same approach lives in `terraform-aws-secure-baseline` (VPC, least-privilege IAM, S3 remote state, OIDC plan role). Run `terraform destroy` there after a lab; the state bucket and bootstrap OIDC resources stay.
 
 ## Next steps
 
-- Week 12: architecture diagram, demo/screenshots, README polish, make the repository public, update CV, GitHub profile and LinkedIn.
+- Roadmap complete (Weeks 0–12). Possible follow-ups: push the image to GHCR and deploy from CI, add Alertmanager routing, add a rollout-progress alert, store Prometheus data on a persistent volume.

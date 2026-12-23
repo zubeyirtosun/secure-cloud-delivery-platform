@@ -53,7 +53,7 @@
         {
           "refId": "A",
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(rate(http_requests_total{namespace=\"secure-cloud\", status=~\"5..\"}[5m])) / sum(rate(http_requests_total{namespace=\"secure-cloud\"}[5m]))",
+          "expr": "(sum(rate(http_requests_total{namespace=\"secure-cloud\", status=~\"5..\"}[5m])) / sum(rate(http_requests_total{namespace=\"secure-cloud\"}[5m]))) or vector(0)",
           "instant": true
         }
       ],
