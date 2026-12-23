@@ -6,7 +6,7 @@ A small Python service used as the flagship project for a secure delivery pipeli
 
 ## Status
 
-Week 7: CI pipeline with pytest, Gitleaks (secret scan), Semgrep (SAST), Trivy (dependencies, Dockerfile and image) and OWASP ZAP baseline (DAST).
+Week 8: CI pipeline with pytest, Gitleaks (secret scan), Semgrep (SAST), Trivy (dependencies, Dockerfile and image) and OWASP ZAP baseline (DAST); CVE triage report and remediation tracker; fixes from the triage (`pip`/`setuptools` removed from the runtime image, `HEALTHCHECK` added). The Jenkins vulnerability scanner project (`zubeyirtosun/Automated-Vulnerability-Scan`) adds the same DevSecOps stages in Jenkins (`devsecops/Jenkinsfile`).
 
 > Work in progress. This repository is private until Week 12.
 
@@ -47,7 +47,7 @@ docker build -t secure-cloud-delivery-platform:0.1.0 .
 docker run --rm -p 8000:8000 secure-cloud-delivery-platform:0.1.0
 ```
 
-The image uses two stages (dependencies are built in a builder stage) and runs as the non-root user `app`.
+The image uses two stages (dependencies are built in a builder stage), runs as the non-root user `app`, removes `pip` and `setuptools` from the runtime stage, and defines a `HEALTHCHECK` that calls `/health`.
 
 ## CI and security checks
 
@@ -61,7 +61,7 @@ Every push to `main` and every pull request runs `.github/workflows/ci.yml`:
 | Vulnerability scan | Trivy | Python dependencies, Dockerfile misconfiguration and the container image | HIGH or CRITICAL finding with a fix available |
 | DAST | OWASP ZAP baseline | the running app: headers and common web weaknesses | a ZAP FAIL rule alerts |
 
-Reports (JSON, SARIF, HTML) are uploaded as workflow artifacts. Third-party actions are pinned to a commit SHA and scanner images to a fixed version. `permissions` is limited to `contents: read`. The ZAP rule policy is in `.github/zap-rules.tsv`; findings and fixes are recorded in `docs/security-findings.md`.
+Reports (JSON, SARIF, HTML) are uploaded as workflow artifacts. Third-party actions are pinned to a commit SHA and scanner images to a fixed version. `permissions` is limited to `contents: read`. The ZAP rule policy is in `.github/zap-rules.tsv`; findings and fixes are recorded in `docs/security-findings.md`. The CVE triage report is in `docs/cve-triage.md` and the remediation tracker in `docs/remediation-tracker.csv`.
 
 ### Run the checks locally
 
@@ -88,6 +88,7 @@ docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.70.
 - `Dockerfile`: multi-stage image, non-root user.
 - `.github/workflows/ci.yml`: CI pipeline (tests and security checks). `.github/zap-rules.tsv`: ZAP rule policy.
 - `docs/security-findings.md`: security findings, fixes and the seeded-secret check.
+- `docs/cve-triage.md` / `docs/remediation-tracker.csv`: CVE triage report and remediation tracking.
 - `.dockerignore` / `.gitignore`: files kept out of the image and out of git.
 
 ## Cost
@@ -96,5 +97,4 @@ Everything runs locally (Python and Docker) and on GitHub-hosted runners. There 
 
 ## Next steps
 
-- Week 8: CVE triage report and update of the existing Jenkins vulnerability scanner project.
 - Week 9: Kubernetes manifests on `kind`.
