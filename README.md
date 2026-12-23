@@ -70,7 +70,7 @@ Reports (JSON, SARIF, HTML) are uploaded as workflow artifacts. Third-party acti
 docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git --redact --verbose /repo
 
 # SAST
-docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.190.0-nonroot \
+docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.190.0 \
   semgrep scan --config p/python --config p/secrets --error --metrics=off .
 
 # Image scan

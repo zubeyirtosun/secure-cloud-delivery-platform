@@ -59,7 +59,7 @@ jobs:
       - name: Scan code for insecure patterns
         run: |
           mkdir -p reports
-          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.190.0-nonroot \
+          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.190.0 \
             semgrep scan --config p/python --config p/secrets --error \
             --metrics=off --sarif --output reports/semgrep.sarif .
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
