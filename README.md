@@ -2,13 +2,15 @@
 
 [![CI](https://github.com/zubeyirtosun/secure-cloud-delivery-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/zubeyirtosun/secure-cloud-delivery-platform/actions/workflows/ci.yml)
 
-A small Python service used as the flagship project for a secure delivery pipeline. It starts with a FastAPI app, tests, a non-root container image and a CI pipeline with security checks. Week 9 adds Kubernetes manifests on `kind`; monitoring follows in Week 10.
+A small Python service used as the flagship project for a secure delivery pipeline. It starts with a FastAPI app, tests, a non-root container image and a CI pipeline with security checks. Week 9 adds Kubernetes manifests on `kind`; Week 10 adds Prometheus, Grafana and alert rules.
 
 ## Status
 
 Week 8: CI pipeline with pytest, Gitleaks (secret scan), Semgrep (SAST), Trivy (dependencies, Dockerfile and image) and OWASP ZAP baseline (DAST); CVE triage report and remediation tracker; fixes from the triage (`pip`/`setuptools` removed from the runtime image, `HEALTHCHECK` added). The Jenkins vulnerability scanner project (`zubeyirtosun/Automated-Vulnerability-Scan`) adds the same DevSecOps stages in Jenkins (`devsecops/Jenkinsfile`).
 
 Week 9: Kubernetes manifests on `kind` (`k8s/`): Deployment with 2 replicas, `RollingUpdate` (`maxSurge: 1`, `maxUnavailable: 0`), startup/readiness/liveness probes, requests and limits, non-root and read-only container settings, ConfigMap for uvicorn settings, Service, and default-deny NetworkPolicies with a labelled allow-list. Evidence is in `docs/kubernetes.md`.
+
+Week 10: monitoring on `kind` (`monitoring/`): Prometheus (scrapes the app `/metrics`), Grafana (provisioned `scdp-overview` dashboard) and kube-state-metrics (least privilege: pods and deployments only). The app now exposes `http_request_duration_seconds`; five alert rules cover error ratio, p95 latency, container restarts, scrape target down and unavailable replicas, each linked to a runbook. SLIs/SLOs are in `docs/slo.md`; setup and recorded checks are in `docs/monitoring.md`.
 
 > Work in progress. This repository is private until Week 12.
 
@@ -19,7 +21,7 @@ Week 9: Kubernetes manifests on `kind` (`k8s/`): Deployment with 2 replicas, `Ro
 | `/` | Service info | `200 {"service": "secure-cloud-delivery-platform", "docs": "/docs"}` |
 | `/health` | Liveness: the process is running | `200 {"status": "ok"}` |
 | `/ready` | Readiness: the app finished startup and can serve traffic | `200 {"status": "ready"}` or `503 {"status": "not ready"}` |
-| `/metrics` | Prometheus metrics in text format (includes `http_requests_total`) | `200` text/plain |
+| `/metrics` | Prometheus metrics in text format (includes `http_requests_total` and `http_request_duration_seconds`) | `200` text/plain |
 
 Every response also sends `X-Content-Type-Options: nosniff`, `Cross-Origin-Resource-Policy: same-origin` and `Cache-Control: no-store`.
 
@@ -45,8 +47,8 @@ pytest
 ## Run in Docker
 
 ```bash
-docker build -t secure-cloud-delivery-platform:0.1.0 .
-docker run --rm -p 8000:8000 secure-cloud-delivery-platform:0.1.0
+docker build -t secure-cloud-delivery-platform:0.2.0 .
+docker run --rm -p 8000:8000 secure-cloud-delivery-platform:0.2.0
 ```
 
 The image uses two stages (dependencies are built in a builder stage), runs as the non-root user `app`, removes `pip` and `setuptools` from the runtime stage, and defines a `HEALTHCHECK` that calls `/health`.
@@ -85,22 +87,47 @@ docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.70.
 ## Run on Kubernetes (kind)
 
 ```bash
-docker build -t secure-cloud-delivery-platform:0.1.0 .
+docker build -t secure-cloud-delivery-platform:0.2.0 .
 kind create cluster --name flagship
-kind load docker-image secure-cloud-delivery-platform:0.1.0 --name flagship
+kind load docker-image secure-cloud-delivery-platform:0.2.0 --name flagship
 kubectl apply -f k8s/namespace.yaml -f k8s/configmap.yaml -f k8s/deployment.yaml -f k8s/service.yaml -f k8s/networkpolicy.yaml
 kubectl create secret generic app-secret -n secure-cloud --from-literal=API_KEY="$(openssl rand -hex 16)" --dry-run=client -o yaml | kubectl apply -f -
 kubectl rollout status deployment/secure-cloud-delivery-platform -n secure-cloud
 kubectl port-forward -n secure-cloud svc/secure-cloud-delivery-platform 8080:80
+
+# Monitoring stack (Week 10)
+kubectl apply -k monitoring/
+kubectl create secret generic grafana-admin -n monitoring --from-literal=admin-password="$(openssl rand -hex 12)" --dry-run=client -o yaml | kubectl apply -f -
+kubectl rollout status deployment/prometheus deployment/grafana deployment/kube-state-metrics -n monitoring
+kubectl port-forward -n monitoring svc/grafana 3000:3000
+kubectl port-forward -n monitoring svc/prometheus 9090:9090
 ```
 
 The `k8s/` folder holds the Namespace, ConfigMap, Deployment, Service, NetworkPolicies and an example Secret (`secret.example.yaml`, placeholder only). The recorded checks (probes, limits, NetworkPolicy allow/deny, rolling update with zero failed requests) are in `docs/kubernetes.md`.
 
+## Monitoring (kind)
+
+`monitoring/` (applied with `kubectl apply -k monitoring/`) runs Prometheus, Grafana and kube-state-metrics in the `monitoring` namespace. The `secure-cloud` NetworkPolicy also allows the `monitoring` namespace to scrape port 8000. Grafana opens on `http://127.0.0.1:3000` (user `admin`, password in the `grafana-admin` Secret) with the provisioned `scdp-overview` dashboard.
+
+| Alert | Condition | Runbook |
+| :--- | :--- | :--- |
+| `AppHighErrorRate` | 5xx ratio > 5% for 5 min | `docs/runbooks/high-5xx-or-latency.md` |
+| `AppHighLatencyP95` | p95 > 300 ms for 5 min | `docs/runbooks/high-5xx-or-latency.md` |
+| `AppPodRestarting` | > 1 restart in 15 min | `docs/runbooks/pod-crash-loop.md` |
+| `AppTargetDown` | scrape target down for 2 min | `docs/runbooks/pod-crash-loop.md` |
+| `AppDeploymentUnavailable` | unavailable replicas > 0 for 5 min | `docs/runbooks/failed-deploy-rollback.md` |
+
+SLIs, SLOs and the error budget policy are in `docs/slo.md`. Setup and recorded checks (targets, rules, firing-alert test, Grafana API) are in `docs/monitoring.md`.
+
 ## Project layout
 
 - `k8s/`: Kubernetes manifests (Namespace, ConfigMap, Secret example, Deployment, Service, NetworkPolicies).
+- `monitoring/`: Prometheus, Grafana and kube-state-metrics manifests, provisioning, alert rules and dashboard JSON (kustomize).
 - `docs/kubernetes.md`: kind setup and recorded kubectl evidence.
-- `app/main.py`: FastAPI app, security headers, request counter middleware and the endpoints.
+- `docs/slo.md`: SLIs, SLOs, alert-to-runbook mapping and error budget policy.
+- `docs/monitoring.md`: monitoring stack setup and recorded checks.
+- `docs/runbooks/`: runbooks for pod crash loops, high 5xx/latency and failed deploys.
+- `app/main.py`: FastAPI app, security headers, request metrics middleware (counter and duration histogram) and the endpoints.
 - `tests/test_main.py`: pytest tests for the endpoints and headers.
 - `requirements.txt`: runtime packages. `requirements-dev.txt`: test packages.
 - `Dockerfile`: multi-stage image, non-root user.
@@ -115,4 +142,4 @@ Everything runs locally (Python and Docker) and on GitHub-hosted runners. There 
 
 ## Next steps
 
-- Week 10: monitoring on `kind` (Prometheus alert rules, Grafana dashboard, SLI/SLO note).
+- Week 11: incident management (postmortems, ADRs, runbook drills).

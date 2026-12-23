@@ -30,7 +30,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: app
-          image: secure-cloud-delivery-platform:0.1.0
+          image: secure-cloud-delivery-platform:0.2.0
           imagePullPolicy: IfNotPresent
           args: ["uvicorn", "app.main:app"]
           ports:

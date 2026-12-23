@@ -1,0 +1,65 @@
+groups:
+  - name: secure-cloud-delivery-platform
+    rules:
+      - alert: AppHighErrorRate
+        expr: |
+          (
+            sum(rate(http_requests_total{namespace="secure-cloud", status=~"5.."}[5m]))
+            /
+            sum(rate(http_requests_total{namespace="secure-cloud"}[5m]))
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          service: secure-cloud-delivery-platform
+        annotations:
+          summary: "5xx error ratio above 5% for 5 minutes"
+          description: "The app returns more than 5% 5xx responses (current ratio: {{ $value | humanizePercentage }})."
+          runbook_url: "https://github.com/zubeyirtosun/secure-cloud-delivery-platform/blob/main/docs/runbooks/high-5xx-or-latency.md"
+
+      - alert: AppHighLatencyP95
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{namespace="secure-cloud"}[5m]))
+          ) > 0.3
+        for: 5m
+        labels:
+          severity: warning
+          service: secure-cloud-delivery-platform
+        annotations:
+          summary: "p95 request latency above 300 ms for 5 minutes"
+          description: "The 95th percentile request duration is {{ $value | humanizeDuration }}."
+          runbook_url: "https://github.com/zubeyirtosun/secure-cloud-delivery-platform/blob/main/docs/runbooks/high-5xx-or-latency.md"
+
+      - alert: AppPodRestarting
+        expr: increase(kube_pod_container_status_restarts_total{namespace="secure-cloud"}[15m]) > 1
+        for: 2m
+        labels:
+          severity: warning
+          service: secure-cloud-delivery-platform
+        annotations:
+          summary: "A pod restarted more than once in 15 minutes"
+          description: "Pod {{ $labels.pod }} restarted {{ $value }} times in the last 15 minutes."
+          runbook_url: "https://github.com/zubeyirtosun/secure-cloud-delivery-platform/blob/main/docs/runbooks/pod-crash-loop.md"
+
+      - alert: AppTargetDown
+        expr: up{job="secure-cloud-delivery-platform"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: secure-cloud-delivery-platform
+        annotations:
+          summary: "Prometheus cannot scrape the app for 2 minutes"
+          description: "The /metrics endpoint is unreachable; availability and latency signals are missing."
+          runbook_url: "https://github.com/zubeyirtosun/secure-cloud-delivery-platform/blob/main/docs/runbooks/pod-crash-loop.md"
+
+      - alert: AppDeploymentUnavailable
+        expr: kube_deployment_status_replicas_unavailable{namespace="secure-cloud", deployment="secure-cloud-delivery-platform"} > 0
+        for: 5m
+        labels:
+          severity: warning
+          service: secure-cloud-delivery-platform
+        annotations:
+          summary: "Deployment has unavailable replicas for 5 minutes"
+          description: "{{ $value }} replica(s) of the Deployment are unavailable."
+          runbook_url: "https://github.com/zubeyirtosun/secure-cloud-delivery-platform/blob/main/docs/runbooks/failed-deploy-rollback.md"

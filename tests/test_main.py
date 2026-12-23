@@ -53,3 +53,5 @@ def test_metrics(client):
     assert response.headers["content-type"].startswith("text/plain")
     assert "http_requests_total" in response.text
     assert 'path="/health"' in response.text
+    assert "http_request_duration_seconds_bucket" in response.text
+    assert "http_request_duration_seconds_count" in response.text

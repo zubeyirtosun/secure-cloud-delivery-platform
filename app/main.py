@@ -1,12 +1,19 @@
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
-from prometheus_client import CONTENT_TYPE_LATEST, Counter, generate_latest
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
 REQUEST_COUNT = Counter(
     "http_requests_total",
     "Total HTTP requests",
     ["method", "path", "status"],
+)
+
+REQUEST_DURATION = Histogram(
+    "http_request_duration_seconds",
+    "HTTP request duration in seconds",
+    ["method", "path"],
 )
 
 SECURITY_HEADERS = {
@@ -41,10 +48,12 @@ async def add_security_headers(request: Request, call_next):
 
 
 @app.middleware("http")
-async def count_requests(request: Request, call_next):
+async def observe_requests(request: Request, call_next):
+    start = time.perf_counter()
     response = await call_next(request)
     route = request.scope.get("route")
     path = route.path if route is not None else "unmatched"
+    REQUEST_DURATION.labels(request.method, path).observe(time.perf_counter() - start)
     REQUEST_COUNT.labels(request.method, path, str(response.status_code)).inc()
     return response
 

@@ -13,7 +13,7 @@ The service runs in a local `kind` cluster (`kind v0.33.0`, Kubernetes v1.37.0).
 | Secret | `app-secret` | Example only (`k8s/secret.example.yaml`); the real value is created with `kubectl create secret` and is not committed. |
 | NetworkPolicy | `default-deny-all` | Denies all ingress and egress in the namespace. |
 | NetworkPolicy | `allow-dns-egress` | Allows DNS (port 53) to `kube-system` only. |
-| NetworkPolicy | `allow-app-ingress` | Allows port 8000 on app pods from pods labelled `access=allowed`. |
+| NetworkPolicy | `allow-app-ingress` | Allows port 8000 on app pods from pods labelled `access=allowed` and from the `monitoring` namespace (Prometheus scrape, added in Week 10). |
 | NetworkPolicy | `allow-client-egress` | Allows `access=allowed` pods to reach the app on port 8000. |
 
 ## Pod hardening and probes
@@ -33,9 +33,9 @@ The service runs in a local `kind` cluster (`kind v0.33.0`, Kubernetes v1.37.0).
 ## Apply
 
 ```bash
-docker build -t secure-cloud-delivery-platform:0.1.0 .
+docker build -t secure-cloud-delivery-platform:0.2.0 .
 kind create cluster --name flagship
-kind load docker-image secure-cloud-delivery-platform:0.1.0 --name flagship
+kind load docker-image secure-cloud-delivery-platform:0.2.0 --name flagship
 kubectl apply -f k8s/namespace.yaml -f k8s/configmap.yaml -f k8s/deployment.yaml -f k8s/service.yaml -f k8s/networkpolicy.yaml
 kubectl create secret generic app-secret -n secure-cloud --from-literal=API_KEY="$(openssl rand -hex 16)" --dry-run=client -o yaml | kubectl apply -f -
 kubectl rollout status deployment/secure-cloud-delivery-platform -n secure-cloud
@@ -93,7 +93,7 @@ Two `curlimages/curl:8.10.1` pods in the `secure-cloud` namespace:
 | `curl-denied` | none | same URL | `curl: (28) Connection timed out after 5002 milliseconds` |
 | `curl-denied` | none | `GET http://10.244.0.5:8000/ready` (pod IP) | `curl: (28) Connection timed out after 5002 milliseconds` |
 
-The `kind` default CNI enforced the policies in this cluster.
+The `kind` default CNI enforced the policies in this cluster. Week 10 added the `monitoring` namespace as an allowed ingress source so Prometheus can scrape `/metrics` on port 8000.
 
 ### Rolling update with no failed requests
 
