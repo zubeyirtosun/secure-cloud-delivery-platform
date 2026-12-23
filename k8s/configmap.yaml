@@ -1,0 +1,14 @@
+# Non-secret server settings. Uvicorn reads these as UVICORN_* environment
+# variables, so the container command needs no flags (see deployment.yaml).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: secure-cloud
+  labels:
+    app.kubernetes.io/name: secure-cloud-delivery-platform
+data:
+  UVICORN_HOST: "0.0.0.0"
+  UVICORN_PORT: "8000"
+  UVICORN_LOG_LEVEL: info
+  UVICORN_WORKERS: "1"

@@ -2,11 +2,13 @@
 
 [![CI](https://github.com/zubeyirtosun/secure-cloud-delivery-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/zubeyirtosun/secure-cloud-delivery-platform/actions/workflows/ci.yml)
 
-A small Python service used as the flagship project for a secure delivery pipeline. It starts with a FastAPI app, tests, a non-root container image and a CI pipeline with security checks. Later weeks add Kubernetes manifests and monitoring.
+A small Python service used as the flagship project for a secure delivery pipeline. It starts with a FastAPI app, tests, a non-root container image and a CI pipeline with security checks. Week 9 adds Kubernetes manifests on `kind`; monitoring follows in Week 10.
 
 ## Status
 
 Week 8: CI pipeline with pytest, Gitleaks (secret scan), Semgrep (SAST), Trivy (dependencies, Dockerfile and image) and OWASP ZAP baseline (DAST); CVE triage report and remediation tracker; fixes from the triage (`pip`/`setuptools` removed from the runtime image, `HEALTHCHECK` added). The Jenkins vulnerability scanner project (`zubeyirtosun/Automated-Vulnerability-Scan`) adds the same DevSecOps stages in Jenkins (`devsecops/Jenkinsfile`).
+
+Week 9: Kubernetes manifests on `kind` (`k8s/`): Deployment with 2 replicas, `RollingUpdate` (`maxSurge: 1`, `maxUnavailable: 0`), startup/readiness/liveness probes, requests and limits, non-root and read-only container settings, ConfigMap for uvicorn settings, Service, and default-deny NetworkPolicies with a labelled allow-list. Evidence is in `docs/kubernetes.md`.
 
 > Work in progress. This repository is private until Week 12.
 
@@ -80,8 +82,24 @@ docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.70.
   --exit-code 1 secure-cloud-delivery-platform:ci
 ```
 
+## Run on Kubernetes (kind)
+
+```bash
+docker build -t secure-cloud-delivery-platform:0.1.0 .
+kind create cluster --name flagship
+kind load docker-image secure-cloud-delivery-platform:0.1.0 --name flagship
+kubectl apply -f k8s/namespace.yaml -f k8s/configmap.yaml -f k8s/deployment.yaml -f k8s/service.yaml -f k8s/networkpolicy.yaml
+kubectl create secret generic app-secret -n secure-cloud --from-literal=API_KEY="$(openssl rand -hex 16)" --dry-run=client -o yaml | kubectl apply -f -
+kubectl rollout status deployment/secure-cloud-delivery-platform -n secure-cloud
+kubectl port-forward -n secure-cloud svc/secure-cloud-delivery-platform 8080:80
+```
+
+The `k8s/` folder holds the Namespace, ConfigMap, Deployment, Service, NetworkPolicies and an example Secret (`secret.example.yaml`, placeholder only). The recorded checks (probes, limits, NetworkPolicy allow/deny, rolling update with zero failed requests) are in `docs/kubernetes.md`.
+
 ## Project layout
 
+- `k8s/`: Kubernetes manifests (Namespace, ConfigMap, Secret example, Deployment, Service, NetworkPolicies).
+- `docs/kubernetes.md`: kind setup and recorded kubectl evidence.
 - `app/main.py`: FastAPI app, security headers, request counter middleware and the endpoints.
 - `tests/test_main.py`: pytest tests for the endpoints and headers.
 - `requirements.txt`: runtime packages. `requirements-dev.txt`: test packages.
@@ -97,4 +115,4 @@ Everything runs locally (Python and Docker) and on GitHub-hosted runners. There 
 
 ## Next steps
 
-- Week 9: Kubernetes manifests on `kind`.
+- Week 10: monitoring on `kind` (Prometheus alert rules, Grafana dashboard, SLI/SLO note).
