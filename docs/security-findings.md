@@ -21,14 +21,18 @@ Reports are uploaded as workflow artifacts (`gitleaks-report`, `semgrep-report`,
 - **After the fix:** ZAP baseline: 0 FAIL, 0 WARN, 67 PASS. Rule `10049` (Non-Storable Content) is ignored in `.github/zap-rules.tsv` because `no-store` is intentional for the API; rules `10021` and `90004` are set to FAIL so a regression fails the pipeline.
 - **Status:** fixed and verified locally (23 December 2026).
 
-## Finding 2 — Seeded secret check (pipeline fails on purpose)
+## Finding 2 — Seeded secret check (pipeline fails on purpose, verified)
 
-The pipeline was tested with a fake secret to prove that the gate works.
+The pipeline was tested with a fake secret to prove that the gates work. The test ran on a separate branch and pull request, so `main` history never contained the secret.
 
-- **Change:** a file with a fake AWS access key was committed to `main`.
+- **Change:** branch `demo/seeded-secret` (pull request) added `demo/leaked_key.txt` with a fake GitHub token (`ghp_…`, not a real credential). Commit `b31646d`.
 - **Expected:** `secret-scan` (Gitleaks) fails; the other jobs stay green.
-- **Result:** _to be filled after the GitHub Actions run._
-- **Fix:** the file was removed in the next commit; the pipeline returned to green.
+- **Result (PR run, 23 December 2026):** failed as expected. 2 failing, 3 successful checks.
+  - `Secret scan (Gitleaks)`: **failed** — 1 leak, rule `github-pat`, entropy 5.07, `demo/leaked_key.txt` line 1, exit code 1.
+  - `Vulnerability scan (Trivy)`: **failed** — its secret scanner found the same token on the filesystem (exit code 1). A leaked secret trips two gates.
+  - `Unit tests`, `SAST (Semgrep)` and `DAST (OWASP ZAP baseline)`: **passed**.
+- **Cleanup:** the branch was deleted without merging; the pull request closed and no `main` commit contains the secret. `main` stayed green (run #2 on `7652012`, 5 of 5 jobs).
+- **Lesson:** `secret-scan` reads the full git history, so a secret ever committed to `main` would keep the gate red. A throwaway branch + pull request proves the gate without polluting `main`.
 
 ## Triage notes
 
